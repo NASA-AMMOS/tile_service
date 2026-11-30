@@ -20,9 +20,9 @@
     "format": "png",
     "files": 74,
     "tiles": 70,
-    "sha256": "9948c137b815eda3461d77f44bf4d50991130886eebb9d993f2aa435d236d1ff",
+    "sha256": "93e8aaf1f8b3dfcf4f93300169164c7fff7bae568b2d6670a439edfd66738d23",
     "observed": {
-      "date": "2026-11-20",
+      "date": "2026-11-30",
       "os": "darwin-arm64",
       "java": "unknown"
     }
@@ -62,9 +62,9 @@
     "format": "png",
     "files": 74,
     "tiles": 70,
-    "sha256": "9948c137b815eda3461d77f44bf4d50991130886eebb9d993f2aa435d236d1ff",
+    "sha256": "93e8aaf1f8b3dfcf4f93300169164c7fff7bae568b2d6670a439edfd66738d23",
     "observed": {
-      "date": "2026-11-20",
+      "date": "2026-11-30",
       "os": "darwin-arm64",
       "java": "unknown"
     }

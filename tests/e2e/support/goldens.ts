@@ -10,8 +10,9 @@ import type { Dzi, TreeDigest } from './tree';
 
 const GOLDENS = path.join(E2E_ROOT, 'goldens', 'goldens.json');
 // Trees that differ when the build is linked with mission-image-stub: mission products
-// keep the same tiles but are recorded as product type EDR, and overlay products are
-// tiled as plain images. Everything else is shared with goldens.json.
+// keep the same tiles but are recorded as product type EDR (XYZ position products are
+// recognised and recorded as XYZ), and overlay products are tiled as plain images.
+// Everything else is shared with goldens.json.
 const STUB_GOLDENS = path.join(E2E_ROOT, 'goldens', 'goldens.stub.json');
 const updating = process.env.UPDATE_GOLDENS === '1';
 
