@@ -629,81 +629,185 @@ public class Finder {
         }
     }
 
-    private static String unquote(String val) {
-        val = val.substring(1, val.length() - 1);
-        val = val.replace("''", "'");
-        return val;
+    /**
+     * Parses the text of a VICAR label into headers.
+     *
+     * <p>The label is a sequence of {@code KEYWORD=value} items. A value is a single quoted string (a quote inside
+     * it is doubled), an integer, a real number, or a parenthesized, comma separated list of those. Anything that is
+     * not such an item is skipped. The text is read in one pass with no recursion and no backtracking, so the length
+     * of a string or of a list does not matter.
+     *
+     * <p>https://www-mipl.jpl.nasa.gov/external/VICAR_file_fmt.pdf: "[VICAR] Keywords are strings, up to 32
+     * characters in length, and consist of uppercase characters, underscores (_), and numbers (but should start with
+     * a letter)"
+     */
+    static void parseVicarHeaders(String txt, List<VicarHeader> headers) throws IOException {
+        final int n = txt.length();
+        int i = 0;
+        int[] end = new int[1];
+        while (i < n) {
+            while (i < n && !isKeywordChar(txt.charAt(i))) {
+                i++;
+            }
+            int start = i;
+            while (i < n && isKeywordChar(txt.charAt(i))) {
+                i++;
+            }
+            if (i == start) {
+                break;
+            }
+            int j = skipWhitespace(txt, i);
+            if (j >= n || txt.charAt(j) != '=') {
+                continue; //a word that is not a keyword
+            }
+            String name = txt.substring(start, i);
+            Object val = parseVicarValue(txt, skipWhitespace(txt, j + 1), end, name);
+            if (val == null) {
+                continue; //not a value we understand; carry on after the keyword
+            }
+            i = end[0];
+            if (!"LBLSIZE".equals(name)) {
+                headers.add(new VicarHeader(name, val));
+            }
+        }
     }
 
-    private static void parseVicarHeaders(String txt, List<VicarHeader> headers) throws IOException {
+    private static boolean isKeywordChar(char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+    }
 
-        //https://www-mipl.jpl.nasa.gov/external/VICAR_file_fmt.pdf
-        //"[VICAR] Keywords are strings, up to 32 characters in length,
-        //and consist of uppercase characters, underscores (_), and numbers (but should start with a letter)"
+    private static boolean isWhitespace(char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\u000B' || c == '\f' || c == '\r';
+    }
 
-        String spat   = "'(?:[^']|(?:''))*'"; //single quoted string with 0 or more escaped single quotes
-        String ipat = "[+-]?\\d+"; //integer
-        String dpat = "[+-]?\\d*[.]\\d*(?:[EeDd][+-]?\\d+)?"; //double
-        String aspat = "\\(\\s*(?:" + spat + "\\s*,\\s*)*(?:" + spat + ")?\\s*\\)"; //parenthesized array of strings
-        String aipat = "\\(\\s*(?:" + ipat + "\\s*,\\s*)*(?:" + ipat + ")?\\s*\\)"; //parenthesized array of integers
-        String adpat = "\\(\\s*(?:" + dpat + "\\s*,\\s*)*(?:" + dpat + ")?\\s*\\)"; //parenthesized array of doubles
+    private static int skipWhitespace(String txt, int i) {
+        while (i < txt.length() && isWhitespace(txt.charAt(i))) {
+            i++;
+        }
+        return i;
+    }
 
-        var matcher = Pattern.compile("\\s*(\\w+)\\s*=\\s*(?:" + //\w is [a-zA-Z_0-9], group 1
-                                      "(" +  spat + ")|(" +  ipat + ")|(" +  dpat + ")|" + //groups 2,3,4
-                                      "(" + aspat + ")|(" + aipat + ")|(" + adpat + "))").matcher(txt); //groups 5,6,7
-        
-        while (matcher.find()) {
-            String name = matcher.group(1);
-            String sval = matcher.group(2);
-            String ival = matcher.group(3);
-            String dval = matcher.group(4);
-            String asval = matcher.group(5);
-            String aival = matcher.group(6);
-            String adval = matcher.group(7);
-            String val = null;
-            try {
-                if ("LBLSIZE".equals(name)) {
-                    continue;
-                } else if (sval != null) {
-                    val = sval;
-                    headers.add(new VicarHeader(name, unquote(sval)));
-                } else if (ival != null) {
-                    val = ival;
-                    headers.add(new VicarHeader(name, Integer.parseInt(ival)));
-                } else if (dval != null) {
-                    val = dval;
-                    headers.add(new VicarHeader(name, Double.parseDouble(dval)));
-                } else if (asval != null) {
-                    val = asval;
-                    var am =
-                        Pattern.compile("\\s*(" + spat + ")\\s*,?").matcher(asval.substring(1, asval.length() - 1));
-                    var l = new ArrayList<String>();
-                    while (am.find()) {
-                        l.add(unquote(am.group(1)));
-                    }
-                    headers.add(new VicarHeader(name, l.toArray(new String[l.size()])));
-                } else if (aival != null) {
-                    val = aival;
-                    var am =
-                        Pattern.compile("\\s*(" + ipat + ")\\s*,?").matcher(aival.substring(1, aival.length() - 1));
-                    var l = new ArrayList<Integer>();
-                    while (am.find()) {
-                        l.add(Integer.parseInt(am.group(1)));
-                    }
-                    headers.add(new VicarHeader(name, l.toArray(new Integer[l.size()])));
-                } else if (adval != null) {
-                    val = adval;
-                    var am =
-                        Pattern.compile("\\s*(" + dpat + ")\\s*,?").matcher(adval.substring(1, adval.length() - 1));
-                    var l = new ArrayList<Double>();
-                    while (am.find()) {
-                        l.add(Double.parseDouble(am.group(1)));
-                    }
-                    headers.add(new VicarHeader(name, l.toArray(new Double[l.size()])));
-                }
-            } catch (NumberFormatException ex) {
-                throw new IOException("error parsing number from \"" + val + "\" in VICAR header \"" + name + "\"", ex);
+    /**
+     * Parses the value starting at {@code i}: a String, Integer or Double, or a String[], Integer[] or Double[] for a
+     * list. Sets {@code end[0]} to the index after the value. Returns null if there is no well formed value there.
+     */
+    private static Object parseVicarValue(String txt, int i, int[] end, String name) throws IOException {
+        if (i >= txt.length()) {
+            return null;
+        }
+        if (txt.charAt(i) != '(') {
+            return parseVicarScalar(txt, i, end, name);
+        }
+        var vals = new ArrayList<Object>();
+        i = skipWhitespace(txt, i + 1);
+        while (i < txt.length() && txt.charAt(i) != ')') {
+            Object v = parseVicarScalar(txt, i, end, name);
+            if (v == null) {
+                return null;
             }
+            vals.add(v);
+            i = skipWhitespace(txt, end[0]);
+            if (i < txt.length() && txt.charAt(i) == ',') {
+                i = skipWhitespace(txt, i + 1);
+            } else if (i >= txt.length() || txt.charAt(i) != ')') {
+                return null;
+            }
+        }
+        if (i >= txt.length()) {
+            return null; //no closing parenthesis
+        }
+        end[0] = i + 1;
+
+        int strings = 0, ints = 0;
+        for (Object v : vals) {
+            if (v instanceof String) {
+                strings++;
+            } else if (v instanceof Integer) {
+                ints++;
+            }
+        }
+        if (strings == vals.size()) { //also the empty list
+            return vals.toArray(new String[vals.size()]);
+        } else if (strings > 0) {
+            return null; //strings and numbers in one list
+        } else if (ints == vals.size()) {
+            return vals.toArray(new Integer[vals.size()]);
+        }
+        var doubles = new Double[vals.size()]; //a list with any real number is a list of reals
+        for (int k = 0; k < doubles.length; k++) {
+            doubles[k] = ((Number)vals.get(k)).doubleValue();
+        }
+        return doubles;
+    }
+
+    /** Parses a quoted string, integer or real number starting at {@code i}; see {@link #parseVicarValue}. */
+    private static Object parseVicarScalar(String txt, int i, int[] end, String name) throws IOException {
+        final int n = txt.length();
+        if (i >= n) {
+            return null;
+        }
+        if (txt.charAt(i) == '\'') {
+            var sb = new StringBuilder();
+            for (int k = i + 1; k < n; k++) {
+                char c = txt.charAt(k);
+                if (c != '\'') {
+                    sb.append(c);
+                } else if (k + 1 < n && txt.charAt(k + 1) == '\'') {
+                    sb.append('\''); //a doubled quote is one quote
+                    k++;
+                } else {
+                    end[0] = k + 1;
+                    return sb.toString();
+                }
+            }
+            return null; //no closing quote
+        }
+
+        //[+-] digits [. digits] [E|e|D|d [+-] digits], with at least one digit before the exponent
+        int k = i;
+        if (k < n && (txt.charAt(k) == '+' || txt.charAt(k) == '-')) {
+            k++;
+        }
+        int digits = 0;
+        boolean real = false;
+        while (k < n && Character.digit(txt.charAt(k), 10) >= 0 && txt.charAt(k) < 128) {
+            k++;
+            digits++;
+        }
+        if (k < n && txt.charAt(k) == '.') {
+            real = true;
+            k++;
+            while (k < n && Character.digit(txt.charAt(k), 10) >= 0 && txt.charAt(k) < 128) {
+                k++;
+                digits++;
+            }
+        }
+        if (digits == 0) {
+            return null;
+        }
+        if (k < n && "EeDd".indexOf(txt.charAt(k)) >= 0) {
+            int e = k + 1;
+            if (e < n && (txt.charAt(e) == '+' || txt.charAt(e) == '-')) {
+                e++;
+            }
+            int expStart = e;
+            while (e < n && Character.digit(txt.charAt(e), 10) >= 0 && txt.charAt(e) < 128) {
+                e++;
+            }
+            if (e > expStart) { //otherwise the letter is not part of the number
+                real = true;
+                k = e;
+            }
+        }
+        String num = txt.substring(i, k);
+        end[0] = k;
+        try {
+            if (real) {
+                return Double.parseDouble(num.replace('D', 'E').replace('d', 'e'));
+            }
+            return Integer.parseInt(num);
+        } catch (NumberFormatException ex) {
+            throw new IOException("error parsing number from \"" + num + "\" in VICAR header \"" + name + "\"", ex);
         }
     }
 }

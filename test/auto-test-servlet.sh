@@ -126,7 +126,7 @@ test_json "finder/rdrs?edr=00051/ids/fdr/ncam/NLF_0051_0671466170_380FDR_N003195
 test_fail "finder/rdrs?edr=00051/ids/fdr/ncam/NLF_0051_0671466170_380FDR_N0031950NCAM00408_0A00LLJ01.NOT" 404
 test_json "finder/rdr?image=00051/ids/rdr/ncam/NLF_0051_0671466170_380XYM_N0031950NCAM00408_0A00LLJ01.IMG" 250e89adae2be4bcc4d0655057ca0144fda26296
 test_fail "finder/rdr?image=00051/ids/rdr/ncam/NLF_0051_0671466170_380XYM_N0031950NCAM00408_0A00LLJ01.NOT" 404
-test_json "finder/label?image=00052/ids/rdr/ncam/NLF_0052_0671564560_659RAS_N0032046NCAM03052_0A0195J02.IMG" f026735cff80df64565ae4f6be1f40b0771702d7
+test_json "finder/label?image=00052/ids/rdr/ncam/NLF_0052_0671564560_659RAS_N0032046NCAM03052_0A0195J02.IMG" a97d72ec1cc6b1dd4e224326f2d39540fd46d9e7
 test_fail "finder/label?image=00052/ids/rdr/ncam/NLF_0052_0671564560_659RAS_N0032046NCAM03052_0A0195J02.NOT" 404
 
 #file://PATH is the same as PATH, so this hits the same cache entry as the first test_image above
