@@ -563,7 +563,7 @@ public class Finder {
         return sb.length() > 0 ? sb.toString() : null;
     }
 
-    private static class VicarHeader {
+    static class VicarHeader {
 
         public final String name;
         public final Object val;
@@ -629,81 +629,170 @@ public class Finder {
         }
     }
 
-    private static String unquote(String val) {
-        val = val.substring(1, val.length() - 1);
-        val = val.replace("''", "'");
-        return val;
+    /**
+     * Parses the text of a VICAR label into headers, following "The VICAR file format" (R. Deen),
+     * https://nasa-ammos.github.io/VICAR-DOCS/external/VICAR_file_fmt.pdf:
+     *
+     * <ul>
+     * <li>The label is a sequence of {@code KEYWORD=value} items separated by spaces; spaces may also surround the
+     *     equals sign. It ends at the first 0 byte.
+     * <li>A value is an integer, a real, a string, or a parenthesized, comma separated list of them, with optional
+     *     spaces around the parentheses and commas.
+     * <li>An integer is digits with an optional sign. A real also has a decimal point or an exponent (E, e, D or d).
+     * <li>A string is in single quotes, with a quote inside it doubled. The quotes may be left off a string with no
+     *     blanks or special characters that cannot be read as a number.
+     * </ul>
+     *
+     * <p>Beyond the document: a list that mixes integers and reals is a list of reals, because a writer using
+     * {@code %g} prints a whole real without a decimal point. Text that is not a well formed item is skipped.
+     *
+     * <p>The text is read in one pass, left to right, so the length of a string or of a list does not matter.
+     */
+    static void parseVicarHeaders(String txt, List<VicarHeader> headers) throws IOException {
+        var in = new LabelText(txt);
+        while (!in.atEnd()) {
+            String name = in.take(LabelText::isKeywordChar);
+            if (name.isEmpty()) {
+                in.pos++; //not the start of a keyword
+            } else {
+                in.skipSpaces();
+                if (in.accept('=')) { //otherwise a word that is not a keyword
+                    in.skipSpaces();
+                    parseVicarValue(in, name, headers);
+                }
+            }
+        }
     }
 
-    private static void parseVicarHeaders(String txt, List<VicarHeader> headers) throws IOException {
+    /** Reads the value of the keyword {@code name} and adds the item to {@code headers}. */
+    private static void parseVicarValue(LabelText in, String name, List<VicarHeader> headers) throws IOException {
+        int valueStart = in.pos;
+        Object val = in.accept('(') ? parseVicarList(in, name) : parseVicarScalar(in, name);
+        if (val == null) {
+            in.pos = valueStart; //not a value we understand; carry on from where it started
+        } else if (!"LBLSIZE".equals(name)) {
+            headers.add(new VicarHeader(name, val));
+        }
+    }
 
-        //https://www-mipl.jpl.nasa.gov/external/VICAR_file_fmt.pdf
-        //"[VICAR] Keywords are strings, up to 32 characters in length,
-        //and consist of uppercase characters, underscores (_), and numbers (but should start with a letter)"
-
-        String spat   = "'(?:[^']|(?:''))*'"; //single quoted string with 0 or more escaped single quotes
-        String ipat = "[+-]?\\d+"; //integer
-        String dpat = "[+-]?\\d*[.]\\d*(?:[EeDd][+-]?\\d+)?"; //double
-        String aspat = "\\(\\s*(?:" + spat + "\\s*,\\s*)*(?:" + spat + ")?\\s*\\)"; //parenthesized array of strings
-        String aipat = "\\(\\s*(?:" + ipat + "\\s*,\\s*)*(?:" + ipat + ")?\\s*\\)"; //parenthesized array of integers
-        String adpat = "\\(\\s*(?:" + dpat + "\\s*,\\s*)*(?:" + dpat + ")?\\s*\\)"; //parenthesized array of doubles
-
-        var matcher = Pattern.compile("\\s*(\\w+)\\s*=\\s*(?:" + //\w is [a-zA-Z_0-9], group 1
-                                      "(" +  spat + ")|(" +  ipat + ")|(" +  dpat + ")|" + //groups 2,3,4
-                                      "(" + aspat + ")|(" + aipat + ")|(" + adpat + "))").matcher(txt); //groups 5,6,7
-        
-        while (matcher.find()) {
-            String name = matcher.group(1);
-            String sval = matcher.group(2);
-            String ival = matcher.group(3);
-            String dval = matcher.group(4);
-            String asval = matcher.group(5);
-            String aival = matcher.group(6);
-            String adval = matcher.group(7);
-            String val = null;
-            try {
-                if ("LBLSIZE".equals(name)) {
-                    continue;
-                } else if (sval != null) {
-                    val = sval;
-                    headers.add(new VicarHeader(name, unquote(sval)));
-                } else if (ival != null) {
-                    val = ival;
-                    headers.add(new VicarHeader(name, Integer.parseInt(ival)));
-                } else if (dval != null) {
-                    val = dval;
-                    headers.add(new VicarHeader(name, Double.parseDouble(dval)));
-                } else if (asval != null) {
-                    val = asval;
-                    var am =
-                        Pattern.compile("\\s*(" + spat + ")\\s*,?").matcher(asval.substring(1, asval.length() - 1));
-                    var l = new ArrayList<String>();
-                    while (am.find()) {
-                        l.add(unquote(am.group(1)));
-                    }
-                    headers.add(new VicarHeader(name, l.toArray(new String[l.size()])));
-                } else if (aival != null) {
-                    val = aival;
-                    var am =
-                        Pattern.compile("\\s*(" + ipat + ")\\s*,?").matcher(aival.substring(1, aival.length() - 1));
-                    var l = new ArrayList<Integer>();
-                    while (am.find()) {
-                        l.add(Integer.parseInt(am.group(1)));
-                    }
-                    headers.add(new VicarHeader(name, l.toArray(new Integer[l.size()])));
-                } else if (adval != null) {
-                    val = adval;
-                    var am =
-                        Pattern.compile("\\s*(" + dpat + ")\\s*,?").matcher(adval.substring(1, adval.length() - 1));
-                    var l = new ArrayList<Double>();
-                    while (am.find()) {
-                        l.add(Double.parseDouble(am.group(1)));
-                    }
-                    headers.add(new VicarHeader(name, l.toArray(new Double[l.size()])));
-                }
-            } catch (NumberFormatException ex) {
-                throw new IOException("error parsing number from \"" + val + "\" in VICAR header \"" + name + "\"", ex);
+    /** The values up to the closing parenthesis, as a String[], Integer[] or Double[]; null if not well formed. */
+    private static Object parseVicarList(LabelText in, String name) throws IOException {
+        var vals = new ArrayList<Object>();
+        in.skipSpaces();
+        while (!in.accept(')')) {
+            Object val = parseVicarScalar(in, name);
+            if (val == null) {
+                return null;
             }
+            vals.add(val);
+            in.skipSpaces();
+            if (in.accept(',')) {
+                in.skipSpaces();
+            } else if (in.atEnd() || in.peek() != ')') {
+                return null;
+            }
+        }
+        if (vals.stream().allMatch(String.class::isInstance)) { //also the empty list
+            return vals.toArray(new String[0]);
+        } else if (vals.stream().allMatch(Integer.class::isInstance)) {
+            return vals.toArray(new Integer[0]);
+        } else if (vals.stream().allMatch(Number.class::isInstance)) {
+            return vals.stream().map(v -> ((Number)v).doubleValue()).toArray(Double[]::new);
+        }
+        return null; //strings and numbers in one list
+    }
+
+    private static final Pattern VICAR_INTEGER = Pattern.compile("[+-]?\\d+");
+    //each digit can be matched in only one way, so a word that is not a number is rejected in one pass
+    private static final Pattern VICAR_REAL = Pattern.compile("[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[EeDd][+-]?\\d+)?");
+
+    /** A String, Integer or Double; null if there is no well formed value at this point. */
+    private static Object parseVicarScalar(LabelText in, String name) throws IOException {
+        if (in.accept('\'')) {
+            return in.takeQuoted();
+        }
+        String word = in.take(c -> !LabelText.isSpace(c) && "=,()'".indexOf(c) < 0);
+        try {
+            if (VICAR_INTEGER.matcher(word).matches()) {
+                return Integer.parseInt(word);
+            } else if (VICAR_REAL.matcher(word).matches()) {
+                return Double.parseDouble(word.replace('D', 'E').replace('d', 'e'));
+            }
+        } catch (NumberFormatException ex) {
+            throw new IOException("error parsing number from \"" + word + "\" in VICAR header \"" + name + "\"", ex);
+        }
+        //a string without its quotes, unless what follows shows it to be the next keyword
+        int after = in.pos;
+        in.skipSpaces();
+        boolean isKeyword = !in.atEnd() && in.peek() == '=';
+        in.pos = after;
+        boolean hasLetterNoNumberHas = word.chars().anyMatch(c -> Character.isLetter(c) && "EeDd".indexOf(c) < 0);
+        return hasLetterNoNumberHas && !isKeyword ? word : null;
+    }
+
+    /** The text of a label and a position in it. */
+    private static final class LabelText {
+
+        private final String txt;
+        int pos = 0;
+
+        LabelText(String txt) {
+            int end = txt.indexOf('\0'); //the label ends at the first 0 byte
+            this.txt = end < 0 ? txt : txt.substring(0, end);
+        }
+
+        static boolean isKeywordChar(char c) {
+            return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+        }
+
+        static boolean isSpace(char c) {
+            return c == ' ' || (c >= '\t' && c <= '\r');
+        }
+
+        boolean atEnd() {
+            return pos >= txt.length();
+        }
+
+        char peek() {
+            return txt.charAt(pos);
+        }
+
+        /** Moves past {@code c} if it is next. */
+        boolean accept(char c) {
+            if (atEnd() || peek() != c) {
+                return false;
+            }
+            pos++;
+            return true;
+        }
+
+        void skipSpaces() {
+            take(LabelText::isSpace);
+        }
+
+        /** Moves past the characters that satisfy {@code wanted} and returns them. */
+        String take(java.util.function.Predicate<Character> wanted) {
+            int start = pos;
+            while (!atEnd() && wanted.test(peek())) {
+                pos++;
+            }
+            return txt.substring(start, pos);
+        }
+
+        /** The rest of a quoted string whose opening quote has been read; null if it is never closed. */
+        String takeQuoted() {
+            var sb = new StringBuilder();
+            while (!atEnd()) {
+                char c = txt.charAt(pos++);
+                if (c != '\'') {
+                    sb.append(c);
+                } else if (accept('\'')) {
+                    sb.append('\''); //a doubled quote is one quote
+                } else {
+                    return sb.toString();
+                }
+            }
+            return null;
         }
     }
 }
