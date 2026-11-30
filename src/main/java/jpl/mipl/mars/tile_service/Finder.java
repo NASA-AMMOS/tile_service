@@ -563,7 +563,7 @@ public class Finder {
         return sb.length() > 0 ? sb.toString() : null;
     }
 
-    private static class VicarHeader {
+    static class VicarHeader {
 
         public final String name;
         public final Object val;
@@ -654,20 +654,24 @@ public class Finder {
             String name = in.take(LabelText::isKeywordChar);
             if (name.isEmpty()) {
                 in.pos++; //not the start of a keyword
-                continue;
+            } else {
+                in.skipSpaces();
+                if (in.accept('=')) { //otherwise a word that is not a keyword
+                    in.skipSpaces();
+                    parseVicarValue(in, name, headers);
+                }
             }
-            in.skipSpaces();
-            if (!in.accept('=')) {
-                continue; //a word that is not a keyword
-            }
-            in.skipSpaces();
-            int valueStart = in.pos;
-            Object val = in.accept('(') ? parseVicarList(in, name) : parseVicarScalar(in, name);
-            if (val == null) {
-                in.pos = valueStart; //not a value we understand; carry on from where it started
-            } else if (!"LBLSIZE".equals(name)) {
-                headers.add(new VicarHeader(name, val));
-            }
+        }
+    }
+
+    /** Reads the value of the keyword {@code name} and adds the item to {@code headers}. */
+    private static void parseVicarValue(LabelText in, String name, List<VicarHeader> headers) throws IOException {
+        int valueStart = in.pos;
+        Object val = in.accept('(') ? parseVicarList(in, name) : parseVicarScalar(in, name);
+        if (val == null) {
+            in.pos = valueStart; //not a value we understand; carry on from where it started
+        } else if (!"LBLSIZE".equals(name)) {
+            headers.add(new VicarHeader(name, val));
         }
     }
 
@@ -688,18 +692,19 @@ public class Finder {
                 return null;
             }
         }
-        if (vals.stream().allMatch(v -> v instanceof String)) { //also the empty list
+        if (vals.stream().allMatch(String.class::isInstance)) { //also the empty list
             return vals.toArray(new String[0]);
-        } else if (vals.stream().allMatch(v -> v instanceof Integer)) {
+        } else if (vals.stream().allMatch(Integer.class::isInstance)) {
             return vals.toArray(new Integer[0]);
-        } else if (vals.stream().allMatch(v -> v instanceof Number)) {
+        } else if (vals.stream().allMatch(Number.class::isInstance)) {
             return vals.stream().map(v -> ((Number)v).doubleValue()).toArray(Double[]::new);
         }
         return null; //strings and numbers in one list
     }
 
     private static final Pattern VICAR_INTEGER = Pattern.compile("[+-]?\\d+");
-    private static final Pattern VICAR_REAL = Pattern.compile("[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[EeDd][+-]?\\d+)?");
+    //each digit can be matched in only one way, so a word that is not a number is rejected in one pass
+    private static final Pattern VICAR_REAL = Pattern.compile("[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[EeDd][+-]?\\d+)?");
 
     /** A String, Integer or Double; null if there is no well formed value at this point. */
     private static Object parseVicarScalar(LabelText in, String name) throws IOException {

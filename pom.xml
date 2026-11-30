@@ -29,6 +29,8 @@
         <version.plugin.resources>3.2.0</version.plugin.resources>
         <version.plugin.shade>3.2.4</version.plugin.shade>
         <version.plugin.war>3.5.1</version.plugin.war>
+        <version.plugin.surefire>3.2.5</version.plugin.surefire>
+        <version.junit>5.10.2</version.junit>
 
         <version.log4j2>2.24.3</version.log4j2>
         <version.slf4j>2.0.13</version.slf4j>
@@ -88,6 +90,13 @@
                     <source>21</source>
                     <target>21</target>
                 </configuration>
+            </plugin>
+
+            <!-- unit tests (src/test/java) -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${version.plugin.surefire}</version>
             </plugin>
 
             <!-- remove __MACOSX entries in objectAccess jar for WAR packaging -->
@@ -303,6 +312,12 @@
     </dependencyManagement>
 
     <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${version.junit}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>gov.nasa.jpl.ammos.ids</groupId>
             <artifactId>mars</artifactId>
