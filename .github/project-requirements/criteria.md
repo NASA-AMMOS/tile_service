@@ -1,6 +1,6 @@
 # Project requirements for tile_service changes
 
-Reviewers check every pull request against these three requirements. The automated part is enforced by the checks `e2e-fast` and `data-guard` (see [docs/TESTING.md](../../docs/TESTING.md)).
+Reviewers check every pull request against these three requirements. The automated part is checked by `data-guard` on every pull request, and by the feature tests (`e2e`), which run on request and in Astria's CI (see [docs/TESTING.md](../../docs/TESTING.md)).
 
 ## 1. Documentation parity (blocking)
 

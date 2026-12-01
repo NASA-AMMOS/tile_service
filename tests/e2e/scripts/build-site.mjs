@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the GitHub Pages site: a tile_service home page (what it does, how it
+// Builds a static site (not published by CI): a tile_service home page (what it does, how it
 // is used, endpoints, command line) ending in a capabilities table from
 // features.yml and the latest test summary; the overview pages under
 // site/overview/ (HTML copied as is, Markdown rendered); and the feature test

@@ -1,14 +1,35 @@
 name: CI
 
-# PR gate. The jobs below are the required status checks for main and develop
-# (see docs/TESTING.md, "Branch protection").
+# The feature tests (job e2e) run on request only: from the Actions tab, or called
+# from another workflow, in the fast or the full tier. They are not run on pull
+# requests for now, because they build with the stub library, which lives in the
+# Astria repository; Astria's CI builds tile_service with the other components and
+# runs these tests there. To test every pull request here again, remove the "if" on
+# the e2e job.
+#
+# data-guard needs no build and runs on every pull request.
+# See docs/TESTING.md, "CI and reports".
 on:
   pull_request:
     branches:
       - main
       - develop
   workflow_call:
+    inputs:
+      tier:
+        description: fast or full
+        type: string
+        default: fast
+    secrets:
+      ASTRIA_READ_TOKEN:
+        required: false
   workflow_dispatch:
+    inputs:
+      tier:
+        description: Tier of feature tests to run
+        type: choice
+        options: [fast, full]
+        default: fast
 
 permissions:
   contents: read
@@ -18,10 +39,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  e2e-fast:
-    name: e2e-fast
+  e2e:
+    name: e2e
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     permissions:
       contents: read
       pull-requests: write   # the feature-report comment
@@ -29,6 +51,7 @@ jobs:
       run:
         working-directory: tests/e2e
     env:
+      TIER: ${{ inputs.tier || 'fast' }}
       JAVA_VERSION_LABEL: temurin-21
       TILE_SERVICE_LABEL: ${{ github.head_ref || github.ref_name }}
     steps:
@@ -58,6 +81,8 @@ jobs:
         with:
           repository: NASA-AMMOS/Astria
           ref: ${{ vars.ASTRIA_REF || 'main' }}
+          # only needed while the Astria repository is private
+          token: ${{ secrets.ASTRIA_READ_TOKEN || github.token }}
           path: .astria
           sparse-checkout: stub
 
@@ -76,13 +101,13 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: tests/e2e/.cache/data
-          key: testdata-fast-${{ hashFiles('tests/e2e/data/manifest.json') }}
+          key: testdata-${{ env.TIER }}-${{ hashFiles('tests/e2e/data/manifest.json') }}
 
       - name: Fetch and verify public test data
-        run: node scripts/fetch-test-data.mjs --tier fast
+        run: node scripts/fetch-test-data.mjs --tier "$TIER"
 
-      - name: Feature tests (fast tier)
-        run: npx playwright test --project fast
+      - name: Feature tests
+        run: npx playwright test --project "$TIER"
         env:
           # source links in the report point at the PR's commit, not the merge commit
           SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -97,14 +122,14 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: tests/e2e/.cache/data
-          key: testdata-fast-${{ hashFiles('tests/e2e/data/manifest.json') }}
+          key: testdata-${{ env.TIER }}-${{ hashFiles('tests/e2e/data/manifest.json') }}
 
       - name: Upload report
         id: upload
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: feature-report-fast
+          name: feature-report-${{ env.TIER }}
           path: |
             tests/e2e/report/
             tests/e2e/results/

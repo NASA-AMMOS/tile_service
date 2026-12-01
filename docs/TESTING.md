@@ -4,7 +4,7 @@ tile_service has two test layers:
 
 | Layer | Where | Runs |
 |---|---|---|
-| Feature tests (Playwright Test driving TileCLI and the servlet in Tomcat) | `tests/e2e` | fast tier on every PR; full tier on every push to `main`, nightly and on release (published to GitHub Pages) |
+| Feature tests (Playwright Test driving TileCLI and the servlet in Tomcat) | `tests/e2e` | on request, in the fast or the full tier; and in [Astria](https://github.com/NASA-AMMOS/Astria)'s CI, which builds tile_service with the other components |
 | Legacy shell tests | `test/` | by hand; every case is ported into the feature tests |
 
 There is no JUnit suite. The feature tests run the real product: the shaded TileCLI jar and the `war-localhost-fscache` war deployed in Tomcat 9. They use only public Mars 2020 products and synthetic images, and build tile_service with public dependencies only.
@@ -25,7 +25,7 @@ open report/index.html                             # feature overview; full Play
 
 - **Single feature:** `npx playwright test --grep @stretch` (each feature's id is its tag).
 - **Debugging the servlet:** `TILE_SERVICE_KEEP_SERVER=1` leaves Tomcat running after the run (`http://127.0.0.1:18080/image_tiler`); its log is `.cache/run/<label>/catalina.out`. The next run stops it.
-- **Site:** `npm run site` builds the Pages site into `tests/e2e/public/` from the last report.
+- **Site:** `npm run site` builds a home page with the last report into `tests/e2e/public/`. It is not published anywhere.
 
 ### Testing another build
 
@@ -155,22 +155,25 @@ npx playwright test --project fast
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `ci.yml` | pull requests to `main` and `develop`, dispatch | `e2e-fast` (fast tier, report artifact, job summary, PR comment), `data-guard` |
-| `publish.yml` | push to `main`, nightly 07:00 UTC, release, dispatch | `e2e-full` (full tier), then builds the site and deploys it to GitHub Pages |
+| `ci.yml` | on request (Actions tab, "Run workflow", tier `fast` or `full`), or called from another workflow | `e2e` (the chosen tier, report artifact, job summary) |
+| `ci.yml` | pull requests to `main` and `develop` | `data-guard` |
 | `security-scan.yml` | see the workflow | CodeQL and SonarQube Cloud |
 
-- **Job summary and PR comment:** `report/overview.md`.
-- **Artifact:** `feature-report-<tier>` holds `report/`, `results/` (JUnit XML and JSON) and the service log; open `report/index.html`.
-- **Site:** `https://nasa-ammos.github.io/tile_service/`: the home page, the architecture overview (`site/overview/`), and the latest full-tier report under `tests/`. Pages must use "GitHub Actions" as its source.
+The feature tests do not run on pull requests here for now. They build with `mission-image-stub`, which lives in the Astria repository, so tile_service is tested where it is built together with the other components: Astria's CI runs these tests (its `components` job) alongside its own. Run the full tier on request before a release. To test every pull request here again, remove the `if` on the `e2e` job in `ci.yml`.
+
+While the Astria repository is private, a run here needs a repository secret `ASTRIA_READ_TOKEN` that can read it.
+
+- **Job summary:** `report/overview.md`.
+- **Artifact:** `feature-report-<tier>` holds `report/`, `results/` (JUnit XML and JSON) and the service log; open `report/index.html`. It is kept for five days. No report is published as a website.
 
 ## Branch protection
 
-Make `e2e-fast` and `data-guard` required checks for `main` and `develop`:
+Make `data-guard` a required check for `main` and `develop`. `e2e` does not run on pull requests, so it must not be required:
 
 ```bash
 for b in main develop; do
   gh api -X PUT repos/NASA-AMMOS/tile_service/branches/$b/protection --input - <<'JSON'
-{ "required_status_checks": { "strict": true, "contexts": ["e2e-fast", "data-guard"] },
+{ "required_status_checks": { "strict": true, "contexts": ["data-guard"] },
   "enforce_admins": false, "required_pull_request_reviews": { "required_approving_review_count": 1 }, "restrictions": null }
 JSON
 done
