@@ -77,7 +77,7 @@ footer { border-top:1px solid var(--line); margin-top:56px; padding:20px 0 40px;
 
 <section class="hero">
   <h1>Deep Zoom tiles for planetary images</h1>
-  <p class="lead">tile_service turns large VICAR and PDS mission images into Deep Zoom (DZI) tile pyramids, so a browser viewer such as OpenSeadragon can pan and zoom from a whole-image overview down to single pixels. It applies the scientific stretch and gamma handling that raw 12- and 16-bit data needs, renders range and geometry products as translucent overlays, and serves thumbnails and per-image metadata. It is the imagery back end of ASTRIA, part of NASA's AMMOS Instrument Data Subsystem, developed by JPL's Multimission Image Processing Laboratory.</p>
+  <p class="lead">tile_service turns large VICAR and PDS mission images into Deep Zoom (DZI) tile pyramids, so a browser viewer such as OpenSeadragon can pan and zoom from a whole-image overview down to single pixels. It applies the scientific stretch and gamma handling that raw 12- and 16-bit data needs, renders range and geometry products as translucent overlays, and serves thumbnails and per-image metadata. Together with its sibling servlet <a href="https://github.com/NASA-AMMOS/mis_rest_service">mis_rest_service</a>, which returns raw pixel values, it makes up the imagery back end of ASTRIA, part of NASA's AMMOS Instrument Data Subsystem, developed by JPL's Multimission Image Processing Laboratory.</p>
   <div class="actions"><a class="button" href="#dataflow">How it fits together</a><a class="button alt" href="#endpoints">Endpoint reference</a><a class="button alt" href="../tests/index.html">Test report</a></div>
 </section>
 
@@ -95,7 +95,7 @@ footer { border-top:1px solid var(--line); margin-top:56px; padding:20px 0 40px;
 
 <section id="dataflow">
 <h2>End-to-end data flow</h2>
-<p>Two paths reach tile_service. The <b>ingest path</b> pre-computes tilings as products arrive, so most views are served from cache. The <b>view path</b> is the ASTRIA web client asking for a DZI, its tiles, a thumbnail or the histogram. Dashed boxes are deployment or internal components described generically; only tile_service and astria_ui are in this open source release.</p>
+<p>Two paths reach tile_service. The <b>ingest path</b> pre-computes tilings as products arrive, so most views are served from cache. The <b>view path</b> is the ASTRIA web client asking for a DZI, its tiles, a thumbnail or the histogram. Dashed boxes are deployment or internal components described generically; tile_service, mis_rest_service and astria_ui are open source.</p>
 <figure>
 <div class="diagram"><svg viewBox="0 0 980 500" role="img" aria-labelledby="df-title df-desc">
 <title id="df-title">tile_service data flow</title>
@@ -159,7 +159,7 @@ footer { border-top:1px solid var(--line); margin-top:56px; padding:20px 0 40px;
 <li>A <b>tiler trigger</b> consumes each event and calls <code>GET /image_tiler?image=&lt;path relative to the input root&gt;&amp;force=true</code>. tile_service computes the DZI into its cache; the trigger only logs failures and never reads the body.</li>
 <li>A <b>metadata ingester</b> waits for <code>/image_tiler/image_descriptions.xml</code> to answer (its health check), then calls <code>/image_tiler/finder/edr?image=&lt;path&gt;</code> for each file. It merges the returned metadata (instrument, product type, sol, eye, ...) with the VICAR label it parses itself and writes the document to ElasticSearch.</li>
 </ol>
-<p class="muted">Typical on-premises deployments run two tile_service containers over the same read-only input root and filesystem cache: one serves the web client, one takes ingest traffic. DZI URL overrides make the tile URLs inside each DZI point at the public reverse-proxy path.</p>
+<p class="muted">Mission deployments run tile_service as an AWS Lambda for primary ingestion and as a Tomcat servlet for web clients. The public open-source ASTRIA pre-tiles most images of the PDS archive with a semi-manual workflow that runs tile_service as a jar. Either way, DZI URL overrides make the tile URLs inside each DZI point at the public reverse-proxy path.</p>
 
 <h3>View path</h3>
 <ol>

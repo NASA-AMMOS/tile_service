@@ -189,7 +189,7 @@ footer { border-top:1px solid var(--line); margin-top:56px; padding:20px 0 40px;
 
 <section class="hero">
   <h1>Deep Zoom tiles for planetary mission images</h1>
-  <p class="lead">tile_service turns large VICAR and PDS images from Mars 2020, CADRE and the PDS archive into Deep Zoom (DZI) tile pyramids, with the scientific stretch and gamma handling those 12- and 16-bit products need, so a browser can pan and zoom from the whole image down to single pixels. It also serves thumbnails, histograms and a product finder. It is the imagery back end of the ASTRIA viewer, part of NASA's AMMOS Instrument Data Subsystem.</p>
+  <p class="lead">tile_service turns large VICAR and PDS images from Mars 2020, CADRE and the PDS archive into Deep Zoom (DZI) tile pyramids, with the scientific stretch and gamma handling those 12- and 16-bit products need, so a browser can pan and zoom from the whole image down to single pixels. It also serves thumbnails, histograms and a product finder. Together with its sibling servlet <a href="https://github.com/NASA-AMMOS/mis_rest_service">mis_rest_service</a>, which returns raw pixel values, it makes up the imagery back end of the ASTRIA viewer, part of NASA's AMMOS Instrument Data Subsystem.</p>
   <div class="actions">${overviewHref ? `<a class="button" href="${overviewHref}">Architecture overview</a>` : ''}<a class="button alt" href="#api">REST API</a><a class="button alt" href="tests/index.html">Test report</a></div>
   <p class="status">${statusLine}</p>
   ${heroImgs.length >= 3 ? `<div class="strip">${heroImgs.slice(0, 8).map((i) => `<img src="${i.src}" alt="${esc(i.alt)}" title="${esc(i.alt)}" loading="lazy">`).join('')}</div>

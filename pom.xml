@@ -501,10 +501,13 @@
                 <webXml.location>webapp/WEB-INF/localhost-fscache-web.xml</webXml.location>
             </properties>
         </profile>
-        <!-- Build without JPL Artifactory: -P stub (combine with jar or war-*).
+        <!-- Build without JPL Artifactory, for public CI only: -P stub (combine with jar or war-*).
              mission-image-stub is an API-compatible placeholder with no mission knowledge:
-             every product is treated as a plain image and RDR overlays are unavailable.
-             Install it first from https://github.com/NASA-AMMOS/Astria (stub/). -->
+             every product is treated as a plain image and RDR overlays are unavailable,
+             so a stub build must never be released or deployed. Public releases build
+             against image-product-core, the public-dependency subset of mars that keeps
+             RDR overlays (override mars.artifactId and version.mars).
+             Install the stub first from https://github.com/NASA-AMMOS/Astria (stub/). -->
         <profile>
             <id>stub</id>
             <properties>

@@ -4,8 +4,12 @@ tile_service turns large VICAR and PDS mission images into Deep Zoom (DZI) tile
 pyramids, so a browser viewer such as OpenSeadragon can pan and zoom from a
 whole-image overview down to single pixels. It stretches 12- and 16-bit science
 data to 8 bits, handles gamma, renders geometry products (XYZ, UVW, RNG, ARM,
-...) as translucent overlays, and serves thumbnails and per-image metadata. It
-is the imagery back end of ASTRIA.
+...) as translucent overlays, and serves thumbnails and per-image metadata.
+Together with its sibling servlet
+[mis_rest_service](https://github.com/NASA-AMMOS/mis_rest_service), which
+returns raw pixel values for the viewer's readout and measurement tools, it
+makes up the imagery back end of ASTRIA. The two share Java libraries but do
+not call each other.
 
 The same page with diagrams is published on the project site (`overview/`).
 For testing see [TESTING.md](TESTING.md); for every request parameter and
@@ -27,9 +31,9 @@ configuration setting see the [README](../README.md).
 Two paths reach tile_service. The ingest path pre-computes tilings as products
 arrive, so most views are served from cache. The view path is the ASTRIA web
 client (astria_ui) asking for a DZI, its tiles, a thumbnail or the histogram.
-Only tile_service and astria_ui are open source; the ingest services,
-ElasticSearch and the proxies are deployment components, described here
-generically.
+tile_service, mis_rest_service and astria_ui are open source; the ingest
+services, ElasticSearch and the proxies are deployment components, described
+here generically.
 
 ```mermaid
 flowchart LR
@@ -68,10 +72,17 @@ flowchart LR
    with the VICAR label it parses itself and writes the document to
    ElasticSearch.
 
-Typical on-premises deployments run two tile_service containers over the same
-read-only input root and filesystem cache: one serves the web client, one takes
-ingest traffic. DZI URL overrides (`dzi_host_override`, `dzi_path_override`)
-make the tile URLs inside each DZI point at the public reverse-proxy path.
+How a deployment pre-tiles depends on where it runs:
+
+- **Mission deployments** run tile_service as an AWS Lambda (`TileLambda`, see
+  [Cloud variant](#cloud-variant)) for primary ingestion and as a Tomcat
+  servlet (`TileService`) for web clients.
+- **The public open-source ASTRIA** pre-tiles most images of the PDS archive
+  with a semi-manual workflow that runs tile_service as a jar (`TileCLI`)
+  rather than as a Lambda.
+
+Either way, DZI URL overrides (`dzi_host_override`, `dzi_path_override`) make
+the tile URLs inside each DZI point at the public reverse-proxy path.
 
 The path the services send must be relative to `fs_input_dir`. A path with a
 leading `/` is rejected as absolute by image requests, and by the finder after
@@ -255,7 +266,7 @@ The CLI allows `..` in local input paths; the servlet does not.
 | `jar` (default) | `target/image_tiler.jar` | CLI and Lambda |
 | `war-localhost-fscache` | `target/image_tiler.war` | Local Tomcat; relative paths (inputs under `test/`, cache in `test/cache`), finder on, S3 off |
 | `war-docker` | `target/image_tiler.war` | Containers; `web.xml` holds `{{ VAR }}` placeholders filled from environment variables by the container entrypoint |
-| `stub` (add-on) | either of the above | Builds against `mission-image-stub`, a placeholder with no mission knowledge, instead of the internal `mars` library; used by the public test suite |
+| `stub` (add-on) | either of the above | Builds against `mission-image-stub`, a placeholder with no mission knowledge, instead of the internal `mars` library. Public CI only: no RDR overlays, never released. Public releases build against `image-product-core` instead (set `mars.artifactId` and `version.mars`) |
 
 Main settings (full list in the README, "REST Service Configuration"):
 
