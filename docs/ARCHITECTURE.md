@@ -293,7 +293,10 @@ read what the deployment intends.
   `fs_input_dir`: `..`, absolute paths (`/…`, `file:///…`) and invalid paths are
   rejected with 400 by `DziTask.filterUrl`. Finder paths are resolved,
   normalised and refused with 400 if they leave the root
-  (`TileService.checkExists`).
+  (`TileService.checkExists`). The check is on the path as requested, so
+  symbolic links inside `fs_input_dir` are followed wherever they point: the
+  input root is operator configuration (deployments and the test suite link
+  mounted archives into it), and only whoever can write to it can add a link.
 - **No server-side request forgery.** http(s) inputs must match
   `rdr_url_whitelist_patterns` and resolve only to public addresses
   (`HTTPHelper.isSafeUrl`): loopback, private, link-local, CGNAT, metadata

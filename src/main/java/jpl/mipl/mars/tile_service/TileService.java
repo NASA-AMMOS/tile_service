@@ -547,10 +547,10 @@ public class TileService extends HttpServlet {
 
             if ("lost-interlock".equals(ex.source)) {
                 response.setStatus(HttpServletResponse.SC_ACCEPTED);
-                log.info(bestPfx.apply(req) + "lost interlock: " + ex.getMessage());
+                log.info(bestPfx.apply(req) + "lost interlock: " + Utils.sanitizeForLog(ex.getMessage()));
             } else {
                 response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-                log.error(bestPfx.apply(req) + ex.getMessage(), ex);
+                log.error(bestPfx.apply(req) + Utils.sanitizeForLog(ex.getMessage()), ex);
             }
 
         } catch (IOException ex) {
@@ -562,12 +562,12 @@ public class TileService extends HttpServlet {
             if (ex instanceof DziTask.TimeoutException) {
                 
                 response.setStatus(HttpServletResponse.SC_ACCEPTED);
-                log.info(bestPfx.apply(req) + ex.getMessage());
+                log.info(bestPfx.apply(req) + Utils.sanitizeForLog(ex.getMessage()));
                 
             } else if (ex instanceof FileNotFoundException || ex instanceof NoSuchFileException) {
                 
                 response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-                log.error(bestPfx.apply(req) + "file not found: " + ex.getMessage());
+                log.error(bestPfx.apply(req) + "file not found: " + Utils.sanitizeForLog(ex.getMessage()));
                 
             } else if (ex instanceof EOFException) {
 
@@ -577,7 +577,7 @@ public class TileService extends HttpServlet {
             } else if (ex.getCause() instanceof IllegalArgumentException) {
 
                 response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                log.error(bestPfx.apply(req) + "bad request: " + ex.getMessage() + "; " + ex.getCause().getMessage(),
+                log.error(bestPfx.apply(req) + "bad request: " + Utils.sanitizeForLog(ex.getMessage()) + "; " + Utils.sanitizeForLog(ex.getCause().getMessage()),
                           ex.getCause());
 
             } else if (ex.getCause() instanceof DziTask.CancellationException) {
@@ -585,16 +585,16 @@ public class TileService extends HttpServlet {
                 var ce = (DziTask.CancellationException)(ex.getCause());
                 if ("lost-interlock".equals(ce.source)) {
                     response.setStatus(HttpServletResponse.SC_ACCEPTED);
-                    log.info(bestPfx.apply(req) + "lost interlock: " + ce.getMessage());
+                    log.info(bestPfx.apply(req) + "lost interlock: " + Utils.sanitizeForLog(ce.getMessage()));
                 } else {
                     response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-                    log.error(bestPfx.apply(req) + ce.getMessage(), ex);
+                    log.error(bestPfx.apply(req) + Utils.sanitizeForLog(ce.getMessage()), ex);
                 }
 
             } else if (ex.getMessage().contains("no compatible image reader")) {
 
                 response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                log.error(bestPfx.apply(req) + "bad request: " + ex.getMessage());
+                log.error(bestPfx.apply(req) + "bad request: " + Utils.sanitizeForLog(ex.getMessage()));
 
             } else {
                 response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);

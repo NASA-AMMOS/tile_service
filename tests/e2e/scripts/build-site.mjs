@@ -6,8 +6,8 @@
 // report (report/) under tests/.
 //
 //   node scripts/build-site.mjs [--report report] [--out public]
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, parse as parsePath, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 import { parse } from 'yaml';
@@ -27,8 +27,28 @@ const summary = existsSync(join(reportDir, 'summary.json')) ? JSON.parse(readFil
 const repoUrl = process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY
   ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}` : 'https://github.com/NASA-AMMOS/tile_service';
 
+// --out is deleted and rewritten: refuse anything that overlaps the inputs or a directory
+// this script did not write (it leaves a marker file in every site it builds)
+const MARKER = '.tile-service-site';
+const real = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
+const within = (a, b) => a === b || a.startsWith(b.endsWith(sep) ? b : b + sep);
+const out = real(outDir);
+// the output may not be an input or contain one (deleting it would delete the input) ...
+const contained = [reportDir, overviewSrc, root, repoRoot].find((p) => within(real(p), out));
+// ... nor sit inside the report or the overview sources (the copy would include itself)
+const inside = [reportDir, overviewSrc].find((p) => within(out, real(p)));
+if (contained || inside) {
+  console.error(`build-site: --out ${outDir} overlaps ${contained ?? inside}; choose a directory outside the sources and the report`);
+  process.exit(2);
+}
+if (out === parsePath(out).root) { console.error('build-site: --out may not be a filesystem root'); process.exit(2); }
+if (existsSync(outDir) && readdirSync(outDir).length && !existsSync(join(outDir, MARKER))) {
+  console.error(`build-site: ${outDir} exists and was not written by build-site; remove it or choose another --out`);
+  process.exit(2);
+}
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
+writeFileSync(join(outDir, MARKER), 'written by tests/e2e/scripts/build-site.mjs; replaced on every run\n');
 if (existsSync(reportDir)) cpSync(reportDir, join(outDir, 'tests'), { recursive: true });
 
 // --- overview pages (written separately under site/overview/) ---

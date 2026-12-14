@@ -24,7 +24,9 @@ case "$library" in
     extra=",stub"
     stub_version=$(mvn -B -q -P stub help:evaluate -Dexpression=version.mars -DforceStdout 2>/dev/null \
       || sed -n 's:.*<version.mars>\(.*-stub\.[0-9]*\)</version.mars>.*:\1:p' pom.xml | tail -1)
-    stub_dir="${HOME}/.m2/repository/gov/nasa/jpl/ammos/ids/mission-image-stub/${stub_version}"
+    # the effective local repository (settings.xml or -Dmaven.repo.local), not only ~/.m2
+    local_repo=$(mvn -B -q help:evaluate -Dexpression=settings.localRepository -DforceStdout 2>/dev/null || true)
+    stub_dir="${local_repo:-${HOME}/.m2/repository}/gov/nasa/jpl/ammos/ids/mission-image-stub/${stub_version}"
     if [ ! -f "${stub_dir}/mission-image-stub-${stub_version}.jar" ]; then
       cat >&2 <<MSG
 build-product: gov.nasa.jpl.ammos.ids:mission-image-stub:${stub_version} is not in the local Maven repository.

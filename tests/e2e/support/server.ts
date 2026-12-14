@@ -119,12 +119,26 @@ function alive(pid: number) {
   try { process.kill(pid, 0); return true; } catch { return false; }
 }
 
+/** Command line of a process, or '' when it cannot be read (no /proc and no ps). */
+function commandLine(pid: number): string {
+  try { return readFileSync(`/proc/${pid}/cmdline`, 'utf8').replace(/\0/g, ' '); } catch { /* not Linux */ }
+  try { return execFileSync('ps', ['-ww', '-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }); } catch { return ''; }
+}
+
+/** True only for the Tomcat this harness started: a recorded pid may since have been reused by another process. */
+function ours(pid: number) {
+  return alive(pid) && commandLine(pid).includes(`-Dcatalina.base=${TOMCAT_BASE}`);
+}
+
 export async function stopServer(pid?: number) {
   pid ??= existsSync(INFO) ? (JSON.parse(readFileSync(INFO, 'utf8')) as ServerInfo).pid : undefined;
-  if (!pid || !alive(pid)) return;
-  process.kill(pid, 'SIGTERM'); // a normal Tomcat shutdown, so a JaCoCo agent writes its data
-  for (let i = 0; i < 100 && alive(pid); i++) await new Promise((r) => setTimeout(r, 200));
-  if (alive(pid)) process.kill(pid, 'SIGKILL');
+  // a process we cannot identify as our Tomcat is left alone; if it holds the port, startServer reports it
+  if (pid && ours(pid)) {
+    process.kill(pid, 'SIGTERM'); // a normal Tomcat shutdown, so a JaCoCo agent writes its data
+    for (let i = 0; i < 100 && alive(pid); i++) await new Promise((r) => setTimeout(r, 200));
+    if (alive(pid)) process.kill(pid, 'SIGKILL');
+  }
+  rmSync(INFO, { force: true });
 }
 
 /** Lays out .cache/run/<label>, starts Tomcat with the war and waits for /image_tiler/version. */

@@ -50,10 +50,10 @@ test.describe('Log forging', feature('security-log-forging'), () => {
   });
 
   test('a newline in a finder parameter cannot start a log line', about(
-    `Requests \`finder/edr?image=x%0A<marker>.IMG\` (a file that does not exist). Passes when no log line starts with the marker. The request prefix is logged encoded, but the "file not found: <path>" message quotes the decoded path.`,
-    '@security',
+    `Requests \`finder/edr?image=x%0A<marker>.IMG\` (a file that does not exist). Passes when no log line starts with the marker: the "file not found: <path>" message quotes the decoded path, so the request handler neutralises CR/LF in every exception message it logs, not only in the request prefix.`,
+    '@security', '@regression',
   ), async ({ tiler }) => {
-    needsReview('TileService.java', 'exception messages such as "file not found: <path>" are logged with the decoded parameter', { expectFail: true });
+    issue('TileService.java', 'Utils.sanitizeForLog on exception messages logged by the request handler');
     const m = marker();
     const lines = await logLinesOf(tiler, `/finder/edr?image=x%0A${m}.IMG`, m);
     expect(forged(lines, m)).toEqual([]);

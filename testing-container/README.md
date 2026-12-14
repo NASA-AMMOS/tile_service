@@ -22,5 +22,7 @@ http://localhost:8080/image_tiler?image=data/NLG_1618_0810580175_755FDR_N0790198
 ```
 
 Options: `--data DIR` serves another directory, `--port N` maps another host
-port, and arguments after `--` go to `docker run`. Tiles are cached inside the
+port, `--bind ADDR` changes the host address the port is published on (default
+`127.0.0.1`, this machine only: the service has no authentication), and
+arguments after `--` go to `docker run`. Tiles are cached inside the
 container and discarded when it stops.
