@@ -410,6 +410,14 @@ public class Finder {
             }
         }
 
+        return labelJson(headers);
+    }
+
+    /**
+     * The items of a label as JSON: {@code system} holds the items before the first PROPERTY or TASK, {@code
+     * properties} each PROPERTY group by name and {@code tasks} each TASK group in order.
+     */
+    static JsonObject labelJson(List<VicarHeader> headers) throws IOException {
         var system = Json.createObjectBuilder();
         var properties = Json.createObjectBuilder();
         var tasks = Json.createArrayBuilder();
@@ -443,6 +451,13 @@ public class Finder {
             } else {
                 h.toJson(system);
             }
+        }
+        //the last group has no later PROPERTY or TASK to close it
+        if (currPropName != null) {
+            properties.add(currPropName, currProp);
+        }
+        if (currTask != null) {
+            tasks.add(currTask);
         }
 
         var ret = Json.createObjectBuilder();

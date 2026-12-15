@@ -226,4 +226,32 @@ class VicarLabelParsingTest {
         assertEquals(1_000_001, ((Integer[])headers.get(1).val).length);
         assertEquals(1, headers.get(2).val);
     }
+
+    private static String labelJson(String txt) throws IOException {
+        var headers = new ArrayList<Finder.VicarHeader>();
+        Finder.parseVicarHeaders(txt, headers);
+        return Finder.labelJson(headers).toString();
+    }
+
+    /** Every group is reported, including the last, which no later PROPERTY or TASK closes. */
+    @Test
+    void lastTaskIsReported() throws IOException {
+        assertEquals("{\"system\":{\"NL\":8},"
+                     + "\"properties\":{\"IDENTIFICATION\":{\"ID\":\"A\"},\"CAMERA\":{\"EXPOSURE\":1.5}},"
+                     + "\"tasks\":[{\"TASK\":\"GEN\",\"USER\":\"me\"},{\"TASK\":\"STRETCH\",\"USER\":\"you\"}]}",
+                     labelJson("NL=8 PROPERTY='IDENTIFICATION' ID='A' PROPERTY='CAMERA' EXPOSURE=1.5 "
+                               + "TASK='GEN' USER='me' TASK='STRETCH' USER='you'"));
+    }
+
+    @Test
+    void lastPropertyOfALabelWithoutTasksIsReported() throws IOException {
+        assertEquals("{\"system\":{},\"properties\":{\"A\":{\"X\":1},\"B\":{\"Y\":2}},\"tasks\":[]}",
+                     labelJson("PROPERTY='A' X=1 PROPERTY='B' Y=2"));
+    }
+
+    @Test
+    void groupNamedWithoutQuotes() throws IOException {
+        assertEquals("{\"system\":{},\"properties\":{\"MAP\":{\"LAT\":34.2}},\"tasks\":[]}",
+                     labelJson("PROPERTY=MAP LAT=34.2"));
+    }
 }
