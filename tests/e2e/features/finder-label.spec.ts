@@ -1,20 +1,20 @@
 // /finder/label: a product's VICAR label as JSON.
 import { createHash } from 'node:crypto';
 import { expect, test } from '../support/test';
-import { about, feature, needsReview } from '../support/features';
+import { about, feature, issue, needsReview } from '../support/features';
 
 const RAS = '00052/ids/rdr/ncam/NLF_0052_0671564560_659RAS_N0032046NCAM03052_0A0195J02';
 
 test.describe('VICAR label as JSON', feature('finder-label'), () => {
   test('the label of a Mars 2020 RDR', about(
-    `Requests \`finder/label\` for the one non-empty file in the finder tree, a Navcam RAS RDR (test/auto-test-servlet.sh). Passes on 200 JSON with \`system\`, \`properties\` and \`tasks\`, whose SHA1 is the recorded \`f026735c...\`.`,
+    `Requests \`finder/label\` for the one non-empty file in the finder tree, a Navcam RAS RDR (test/auto-test-servlet.sh). Passes on 200 JSON with \`system\`, \`properties\` and \`tasks\`, whose SHA1 is the recorded \`2a8455c9...\` (re-recorded for NASA-AMMOS/tile_service#8, which keeps real values' fractions and reports the last history task).`,
     '@nominal', '@legacy', '@golden', '@mission-data',
   ), async ({ tiler }) => {
     const r = await tiler.get(`/finder/label?image=${RAS}.IMG`);
     expect(r.status()).toBe(200);
     const body = await r.text();
     expect(Object.keys(JSON.parse(body))).toEqual(['system', 'properties', 'tasks']);
-    expect(createHash('sha1').update(body).digest('hex')).toBe('f026735cff80df64565ae4f6be1f40b0771702d7');
+    expect(createHash('sha1').update(body).digest('hex')).toBe('2a8455c9fbffee68d73a5243f0cfb1f0d20156d0');
   });
 
   test('the label of a missing file is 404', about(
@@ -36,29 +36,29 @@ test.describe('VICAR label as JSON', feature('finder-label'), () => {
   });
 
   test('real-valued label items keep their fraction', about(
-    `Requests \`finder/label\` for the synthetic file whose CAMERA group has \`EXPOSURE=1.5\`. Passes when the JSON value is 1.5. The parser tries its integer pattern before its real pattern, so it currently reports 1 (and skips ".5").`,
-    '@nominal',
+    `Requests \`finder/label\` for the synthetic file whose CAMERA group has \`EXPOSURE=1.5\`. Passes when the JSON value is 1.5. Before NASA-AMMOS/tile_service#8 the parser tried its integer pattern first and reported 1.`,
+    '@nominal', '@regression',
   ), async ({ tiler }) => {
-    needsReview('Finder.java:651', 'real label values are truncated to integers: the integer alternative is tried before the real one', { expectFail: true });
+    issue('NASA-AMMOS/tile_service#7', 'real label values were truncated to integers');
     const j = await (await tiler.get('/finder/label?image=synthetic/labeled.vic')).json();
     expect(j.properties.CAMERA).toEqual({ EXPOSURE: 1.5 });
   });
 
   test('every history task is reported', about(
-    `Requests \`finder/label\` for the synthetic file with two history tasks (GEN, then STRETCH). Passes when \`tasks\` lists both, in order, with their items. The parser currently drops the last task.`,
-    '@nominal',
+    `Requests \`finder/label\` for the synthetic file with two history tasks (GEN, then STRETCH). Passes when \`tasks\` lists both, in order, with their items. Before NASA-AMMOS/tile_service#8 the last task was dropped.`,
+    '@nominal', '@regression',
   ), async ({ tiler }) => {
-    needsReview('Finder.java:451', 'getVicarLabel never adds the last TASK group (nor the last PROPERTY group of a label without tasks)', { expectFail: true });
+    issue('NASA-AMMOS/tile_service#8', 'getVicarLabel did not add the last TASK group, nor the last PROPERTY group of a label without tasks');
     const j = await (await tiler.get('/finder/label?image=synthetic/labeled.vic')).json();
     expect(j.tasks.map((t: { TASK: string }) => t.TASK)).toEqual(['GEN', 'STRETCH']);
     expect(j.tasks[1].LIMITS).toEqual([0, 255]);
   });
 
   test('every property group of a label without history is reported', about(
-    `Requests \`finder/label\` for a synthetic file with two property groups and no history tasks. Passes when \`properties\` holds both groups. The parser currently drops the last one.`,
-    '@nominal',
+    `Requests \`finder/label\` for a synthetic file with two property groups and no history tasks. Passes when \`properties\` holds both groups. Before NASA-AMMOS/tile_service#8 the last one was dropped.`,
+    '@nominal', '@regression',
   ), async ({ tiler }) => {
-    needsReview('Finder.java:451', 'getVicarLabel never adds the last TASK group (nor the last PROPERTY group of a label without tasks)', { expectFail: true });
+    issue('NASA-AMMOS/tile_service#8', 'getVicarLabel did not add the last TASK group, nor the last PROPERTY group of a label without tasks');
     const j = await (await tiler.get('/finder/label?image=synthetic/properties_only.vic')).json();
     expect(Object.keys(j.properties)).toEqual(['IDENTIFICATION', 'CAMERA']);
   });
